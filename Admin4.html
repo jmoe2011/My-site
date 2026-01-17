@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>Admin Panel</title>
+
+<style>
+body{
+  font-family: Arial;
+  background:#0d0b16;
+  color:#eee;
+  text-align:center;
+  direction:rtl;
+}
+
+.container{
+  background:#151226;
+  padding:20px;
+  margin:10px auto;
+  width:95%;
+  max-width:420px;
+  border-radius:16px;
+  box-shadow:0 0 25px rgba(138,43,226,.35);
+}
+
+h1.madeBy{
+  font-size:13px;
+  color:#aaa;
+  margin-bottom:5px;
+}
+
+h2{ color:#c9a3ff; }
+
+ul{
+  list-style:none;
+  padding:0;
+}
+
+li{
+  background:#1f1b33;
+  margin:6px 0;
+  padding:12px;
+  border-radius:10px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+
+li:hover{ background:#2b2450; }
+
+li span{ flex:1; text-align:right; }
+
+button{
+  padding:6px 12px;
+  border:none;
+  border-radius:8px;
+  cursor:pointer;
+  font-weight:bold;
+}
+
+.delete{ background:#e74c3c; color:#fff; }
+.back{ background:#555; color:#fff; }
+
+input{
+  width:90%;
+  padding:10px;
+  margin:10px 0;
+  border-radius:8px;
+  border:none;
+  font-size:15px;
+}
+
+.attendance{
+  background:#1f1b33;
+  color:#bbb;
+  border:1px solid #3a3266;
+  margin:4px;
+}
+
+.attendance.active{
+  background:linear-gradient(135deg,#9b59ff,#5b2cff);
+  color:#fff;
+  box-shadow:0 0 12px rgba(155,89,255,.8);
+}
+
+.pagination button{
+  background:#2b2450;
+  color:#fff;
+  margin:3px;
+}
+
+.contact{
+  margin-top:15px;
+  font-size:14px;
+}
+.contact a{
+  color:#c9a3ff;
+  text-decoration:none;
+  font-weight:bold;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container" id="mainContainer">
+  <h1 class="madeBy">Made by Youssef Nader</h1>
+  <h2>أهلاً بكم أيها الخدام</h2>
+
+  <input type="text" id="searchInput" placeholder="ابحث بالاسم أو السيريال..." oninput="filterList()">
+
+  <ul id="studentsList"></ul>
+
+  <div class="pagination" id="pagination"></div>
+
+  <div class="contact">
+    <a href="https://wa.me/201288844266" target="_blank">
+      Contact Us – WhatsApp
+    </a>
+  </div>
+</div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyAXF8i6K6i_5pDlS8Er00F_1bpAV5r7I_o",
+  authDomain: "admin-4a791.firebaseapp.com",
+  databaseURL: "https://admin-4a791-default-rtdb.firebaseio.com",
+  projectId: "admin-4a791",
+  storageBucket: "admin-4a791.firebasestorage.app",
+  messagingSenderId: "665469652410",
+  appId: "1:665469652410:web:fd88dea9ad5d7404a82183"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+let allStudents = {};
+let currentPage = 1;
+const perPage = 20;
+
+db.ref("participants").on("value", snap=>{
+  allStudents = snap.val() || {};
+  renderList();
+});
+
+function renderList(){
+  const ul = studentsList;
+  ul.innerHTML = "";
+
+  const keys = Object.keys(allStudents);
+  const start = (currentPage-1)*perPage;
+  const pageItems = keys.slice(start,start+perPage);
+
+  pageItems.forEach(serial=>{
+    const li=document.createElement("li");
+    li.innerHTML=`
+      <span onclick="showStudent('${serial}')">
+        ${allStudents[serial].name} (${serial})
+      </span>
+      <button class="delete" onclick="deleteStudent('${serial}')">مسح</button>
+    `;
+    ul.appendChild(li);
+  });
+
+  renderPagination(keys.length);
+}
+
+function renderPagination(total){
+  const pages = Math.ceil(total/perPage);
+  pagination.innerHTML="";
+  for(let i=1;i<=pages;i++){
+    const b=document.createElement("button");
+    b.innerText=i;
+    b.onclick=()=>{ currentPage=i; renderList(); };
+    pagination.appendChild(b);
+  }
+}
+
+function filterList(){
+  const t = searchInput.value.toLowerCase();
+  const filtered={};
+  for(const s in allStudents){
+    if(allStudents[s].name.toLowerCase().includes(t) || s.includes(t)){
+      filtered[s]=allStudents[s];
+    }
+  }
+  allStudents = filtered;
+  currentPage=1;
+  renderList();
+}
+
+function deleteStudent(serial){
+  if(confirm("مسح الطالب نهائيًا؟")){
+    db.ref("participants/"+serial).remove();
+  }
+}
+
+/* صفحة الطالب والحضور زي ما هي */
+function showStudent(serial){
+  const s = allStudents[serial];
+  let html = `
+  <h1 class="madeBy">Made by Youssef Nader</h1>
+  <h2>${s.name}</h2>
+
+  <h3>✝️ حضور القداس</h3>
+  <div>`;
+  getFridays().forEach(d=>{
+    const a=s.attendanceMass&&s.attendanceMass[d];
+    html+=`<button class="attendance ${a?'active':''}"
+    onclick="toggleMass('${serial}','${d}',this)">${d}</button>`;
+  });
+  html+=`</div><h3>📖 حضور الاجتماع</h3><div>`;
+  getFridays().forEach(d=>{
+    const a=s.attendanceMeeting&&s.attendanceMeeting[d];
+    html+=`<button class="attendance ${a?'active':''}"
+    onclick="toggleMeeting('${serial}','${d}',this)">${d}</button>`;
+  });
+  html+=`</div><br><button class="back" onclick="location.reload()">رجوع</button>`;
+  mainContainer.innerHTML=html;
+}
+
+function toggleMass(s,d,b){
+  const r=db.ref(`participants/${s}/attendanceMass/${d}`);
+  r.get().then(x=>{
+    const v=x.exists()&&x.val();
+    r.set(!v);
+    b.classList.toggle("active",!v);
+  });
+}
+
+function toggleMeeting(s,d,b){
+  const r=db.ref(`participants/${s}/attendanceMeeting/${d}`);
+  r.get().then(x=>{
+    const v=x.exists()&&x.val();
+    r.set(!v);
+    b.classList.toggle("active",!v);
+  });
+}
+
+function getFridays(){
+  let arr=[],d=new Date();
+  d.setDate(d.getDate()+((5-d.getDay()+7)%7||7));
+  let end=new Date(d.getFullYear(),11,31);
+  while(d<=end){
+    arr.push(d.toISOString().split("T")[0]);
+    d.setDate(d.getDate()+7);
+  }
+  return arr;
+}
+</script>
+
+</body>
+</html>
